@@ -25,8 +25,25 @@ Abrí <http://localhost:5173> e ingresá con tu cuenta. Las credenciales locales
 1. En **Configuración**, creá elección, apertura/cierre, cargos y localidades. Los días
    de carga son inclusivos según Argentina.
 2. Guardá una versión de reglas para cada cargo. Marcá las plantillas demo como prueba.
+   En **Configuración → Cargos → Configurar reglas**, elegí el proceso y completá
+   edad, cantidad de lugares, paridad, alternancia y nombres/grupos de la plantilla.
+   Si cambiás la cantidad, usá **Ajustar plantilla a cantidad de lugares**.
+   Marcá **Reglas habilitadas para crear listas** y guardá. Editar los datos del
+   cargo no crea sus reglas. La paridad 50/50 requiere una cantidad par de lugares.
+   El ámbito y la asociación a localidad se conservan al editar el cargo; una
+   diferencia de mayúsculas en un ámbito antiguo no impide guardar.
    Una nueva versión no cambia listas existentes; una lista vacía puede adoptar la actual.
 3. En **Apoderados → Invitaciones**, invitá por correo y asigná módulos por elección/cargo/localidad.
+   Para una cuenta existente, **Editar** abre un modal. Los desplegables de
+   elecciones, cargos y localidades permiten marcar uno, varios o **Todos** y
+   **Limpiar** la selección. **Agregar selección** incorpora todas las combinaciones
+   elegidas (los cargos provinciales no llevan localidad), sin duplicar ni quitar
+   módulos existentes. Podés retirarlos individualmente. La selección completa
+   de catálogos puede generar más de 100 módulos: se guardan todas las combinaciones,
+   sin truncarlas, tanto en edición como en invitaciones.
+   Pulsá **Guardar apoderado** para confirmar. Puede tener varias
+   elecciones, cargos y localidades; sus desplegables mostrarán todas las opciones
+   habilitadas para la elección y cargo que seleccione.
    La asignación explícita de cada lista se gestiona en su detalle. Revocar un módulo
    retira el acceso aunque quede una asignación de lista.
 4. En **Padrón**, importá XLSX (hasta 20 MB). La tabla de 18 campos y el historial muestran
@@ -90,7 +107,8 @@ y [aceptación y pendientes](task/INFORME_10_15.md).
 
 ## Invitar apoderados
 
-En **Apoderados → Invitaciones**, ingresá el correo, agregá los módulos habilitados
+En **Apoderados → Invitaciones → Invitar apoderado**, se abre el modal de alta.
+Ingresá el correo, agregá los módulos habilitados
 y confirmá con tu contraseña de administrador. **Enviar invitación** deja el correo
 en cola; **Actualizar estado del correo** permite ver si SMTP lo aceptó o falló.
 La aceptación de SMTP no garantiza entrega al buzón. En local revisá Mailpit.

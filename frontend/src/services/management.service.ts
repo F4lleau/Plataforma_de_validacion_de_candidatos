@@ -32,6 +32,12 @@ export interface OfficeType {
 export interface Municipality {
   id: number;
   name: string;
+  department: string | null;
+  indec_code: string | null;
+  population: number | null;
+  electoral_category: string | null;
+  council_titular_count: number | null;
+  council_substitute_count: number | null;
   active: boolean;
 }
 export interface Module {

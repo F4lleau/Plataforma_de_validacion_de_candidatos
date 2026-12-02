@@ -35,6 +35,7 @@ local y mantiene pendiente la institucional. Ver [informe 04–09](INFORME_04_09
 | 21 | Authentication Acceptance, Security Regression and Operations | Aceptación local completa; producción pendiente | 16, 17, 18, 19, 20 | [Task](21-aceptacion-seguridad-login/task.md) · [Estado](21-aceptacion-seguridad-login/status.md) |
 | 22 | First-Login Terms Acceptance and Privacy Documents | Completada localmente; textos definitivos pendientes | 16, 20, 21, 14 | [Task](22-terminos-privacidad-primer-acceso/task.md) · [Estado](22-terminos-privacidad-primer-acceso/status.md) · [Informe](22-terminos-privacidad-primer-acceso/report.md) |
 | 23 | Admin Panel and Electoral Configuration UX Improvement | Implementación parcial avanzada | 04, 05, 14, 18, 21, 22 | [Task](23-mejora-panel-admin-configuracion/task.md) · [Estado](23-mejora-panel-admin-configuracion/status.md) · [Informe parcial](23-mejora-panel-admin-configuracion/report.md) |
+| 24 | 2027 Electoral Catalogs: Chaco Offices and Localities | Implementada y migrada en Neon; deploy QA pendiente | 04, 23 | [Task](24-catalogos-electorales-2027/task.md) · [Estado](24-catalogos-electorales-2027/status.md) · [Informe](24-catalogos-electorales-2027/report.md) |
 
 Tasks 16–19 implementadas y verificadas localmente; SMTP externo pendiente. Task 18
 incorpora el estado de invitación desde Task 20. Tasks 20–21 verificadas localmente. Ver

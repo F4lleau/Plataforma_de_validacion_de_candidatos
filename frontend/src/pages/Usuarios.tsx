@@ -1,3 +1,6 @@
+import ChecklistSelect from "../components/forms/ChecklistSelect";
+import { Modal } from "../components/ui/ActionUI";
+import { addModuleSelection } from "../services/module-selection";
 import InvitationsAdmin from "./InvitationsAdmin";
 import { Link } from "react-router-dom";
 import { PageHeading } from "../components/forms/FormUI";
@@ -16,7 +19,7 @@ import {
   unlockUser,
 } from "../services/management.service";
 import { formatDateTime } from "../utils/date";
-function Editor({ user, changed }: { user?: Apoderado; changed: () => void }) {
+function Editor({ user, changed, onClose }: { user?: Apoderado; changed: (message: string) => void; onClose: () => void }) {
   const f = useForm({
     defaultValues: {
       username: user?.username ?? "",
@@ -37,19 +40,25 @@ function Editor({ user, changed }: { user?: Apoderado; changed: () => void }) {
   const elections = useRemote<Election[]>("/elections/");
   const offices = useRemote<Office[]>("/offices/");
   const municipalities = useRemote<Municipality[]>("/municipalities/");
-  const [module, setModule] = useState<Module>({
-    election_id: 0,
-    office_id: 0,
-    municipality_id: null,
-    enabled: true,
-  });
+  const [electionIds, setElectionIds] = useState<number[]>([]);
+  const [officeIds, setOfficeIds] = useState<number[]>([]);
+  const [municipalityIds, setMunicipalityIds] = useState<number[]>([]);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
-  const office = offices.data?.find((o) => o.id === module.office_id);
+  const chosenOffices = offices.data?.filter((o) => o.active && officeIds.includes(o.id)) ?? [];
+  const needsMunicipalities = chosenOffices.some((o) => o.municipality_based);
+  const catalogsLoading = elections.loading || offices.loading || municipalities.loading;
+  const catalogsError = elections.error || offices.error || municipalities.error;
+  const hasPendingSelection = electionIds.length > 0 || officeIds.length > 0 || municipalityIds.length > 0;
+  const selectionReady = electionIds.length > 0 && chosenOffices.length > 0 && (!needsMunicipalities || municipalityIds.length > 0);
+  const selectionCount = electionIds.length * chosenOffices.reduce((total, o) => total + (o.municipality_based ? municipalityIds.length : 1), 0);
   return (
     <form
       className="space-y-4"
       onSubmit={f.handleSubmit(async (v) => {
+        if (catalogsLoading || catalogsError || hasPendingSelection) {
+          setError("Agregá la selección de módulos o limpiá los desplegables antes de guardar.");
+          return;
+        }
         try {
           if (!user)
             await save("/auth/reauthenticate", { password: v.password });
@@ -67,13 +76,12 @@ function Editor({ user, changed }: { user?: Apoderado; changed: () => void }) {
             user ? "PUT" : "POST",
           );
           setError("");
-          setMessage(
+          changed(
             user
               ? "Apoderado guardado. Los cambios de acceso son inmediatos."
               : "Invitación en cola. El destinatario completará sus datos y contraseña.",
           );
           f.setValue("password", "");
-          changed();
         } catch (e) {
           setError((e as Error).message);
         }
@@ -103,6 +111,7 @@ function Editor({ user, changed }: { user?: Apoderado; changed: () => void }) {
               readOnly={!!user && k === "email"}
               autoComplete={k === "password" ? "current-password" : "off"}
               required
+              autoFocus={k === (user ? "full_name" : "email")}
               maxLength={k === "password" ? 1024 : k === "username" ? 50 : 255}
               {...f.register(k)}
             />
@@ -122,87 +131,37 @@ function Editor({ user, changed }: { user?: Apoderado; changed: () => void }) {
       </p>
       <fieldset className="space-y-3 rounded-md border p-3">
         <legend>Módulos habilitados</legend>
+        <p className="text-sm text-muted-foreground">
+          Elegí una, varias o todas las opciones de cada desplegable. Agregar selección
+          habilita cada combinación de elección, cargo y localidad elegidos. Los cargos
+          provinciales no requieren localidad. Los módulos actuales se conservan hasta que los retires.
+        </p>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Elección del módulo">
-            <select
-              className="field"
-              value={module.election_id}
-              onChange={(e) =>
-                setModule({ ...module, election_id: Number(e.target.value) })
-              }
-            >
-              <option value="0">Seleccionar</option>
-              {elections.data?.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Cargo del módulo">
-            <select
-              className="field"
-              value={module.office_id}
-              onChange={(e) =>
-                setModule({
-                  ...module,
-                  office_id: Number(e.target.value),
-                  municipality_id: null,
-                })
-              }
-            >
-              <option value="0">Seleccionar</option>
-              {offices.data?.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          {office?.municipality_based && (
-            <Field label="Municipio del módulo">
-              <select
-                className="field"
-                value={module.municipality_id ?? 0}
-                onChange={(e) =>
-                  setModule({
-                    ...module,
-                    municipality_id: Number(e.target.value) || null,
-                  })
-                }
-              >
-                <option value="0">Seleccionar</option>
-                {municipalities.data?.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
+          <ChecklistSelect label="Elecciones" options={elections.data?.filter((e) => e.active) ?? []}
+            value={electionIds} onChange={setElectionIds} disabled={catalogsLoading || !!catalogsError} />
+          <ChecklistSelect label="Cargos" options={offices.data?.filter((o) => o.active) ?? []}
+            value={officeIds} onChange={(ids) => { setOfficeIds(ids); if (!offices.data?.some((o) => ids.includes(o.id) && o.municipality_based)) setMunicipalityIds([]); }}
+            disabled={catalogsLoading || !!catalogsError} />
+          <ChecklistSelect label="Localidades" options={municipalities.data?.filter((m) => m.active) ?? []}
+            value={municipalityIds} onChange={setMunicipalityIds} disabled={catalogsLoading || !!catalogsError || !needsMunicipalities} />
         </div>
-        <button
-          className="secondary"
-          type="button"
-          disabled={
-            !module.election_id ||
-            !module.office_id ||
-            (office?.municipality_based && !module.municipality_id)
-          }
+        <p className="text-sm text-muted-foreground">
+          {selectionCount} combinaciones seleccionadas · {modules.length} módulos agregados.
+          {!needsMunicipalities && " Las localidades se habilitan al elegir un cargo municipal."}
+        </p>
+        <button className="secondary" type="button" disabled={!selectionReady || catalogsLoading || !!catalogsError}
           onClick={() => {
-            if (
-              !modules.some(
-                (m) =>
-                  m.election_id === module.election_id &&
-                  m.office_id === module.office_id &&
-                  m.municipality_id === module.municipality_id,
-              )
-            )
-              setModules([...modules, module]);
-          }}
-        >
-          Agregar módulo
+            try {
+              setModules(addModuleSelection(modules, electionIds, chosenOffices, municipalityIds));
+              setElectionIds([]);
+              setOfficeIds([]);
+              setMunicipalityIds([]);
+              setError("");
+            } catch (error) { setError((error as Error).message); }
+          }}>
+          Agregar selección
         </button>
+        {hasPendingSelection && <p role="status" className="text-sm">Agregá la selección o limpiá los desplegables antes de guardar.</p>}
         {modules.map((m, i) => (
           <div
             key={`${m.election_id}-${m.office_id}-${m.municipality_id}`}
@@ -213,6 +172,7 @@ function Editor({ user, changed }: { user?: Apoderado; changed: () => void }) {
               {offices.data?.find((o) => o.id === m.office_id)?.name} ·{" "}
               {municipalities.data?.find((v) => v.id === m.municipality_id)
                 ?.name ?? "Provincial"}
+              {!m.enabled && " · Deshabilitado"}
             </span>
             <button
               className="secondary"
@@ -228,11 +188,13 @@ function Editor({ user, changed }: { user?: Apoderado; changed: () => void }) {
         error={
           error || elections.error || offices.error || municipalities.error
         }
-        message={message}
       />
-      <button className="action" disabled={f.formState.isSubmitting}>
+      <div className="flex flex-wrap gap-2">
+      <button type="button" className="secondary" onClick={onClose} disabled={f.formState.isSubmitting}>Cancelar</button>
+      <button className="action" disabled={f.formState.isSubmitting || catalogsLoading || !!catalogsError || hasPendingSelection}>
         {user ? "Guardar apoderado" : "Enviar invitación"}
       </button>
+      </div>
     </form>
   );
 }
@@ -362,6 +324,8 @@ export default function Usuarios() {
   const [revision, refresh] = useState(0);
   const data = useRemote<Apoderado[]>("/users/", revision);
   const [selected, setSelected] = useState<Apoderado>();
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [message, setMessage] = useState("");
   const [tab, setTab] = useState<"accounts" | "invitations" | "unlock">(
     "accounts",
   );
@@ -375,7 +339,7 @@ export default function Usuarios() {
       <Link className="secondary inline-flex" to="/seguridad">
         Bloqueos y recuperación de cuentas
       </Link>
-      <Feedback error={data.error} />
+      <Feedback error={data.error} message={message} />
       <div className="flex gap-2" aria-label="Vistas de apoderados">
         <button
           className={tab === "accounts" ? "action" : "secondary"}
@@ -411,7 +375,8 @@ export default function Usuarios() {
             className="secondary"
             onClick={() => {
               setSelected(undefined);
-              setTab("invitations");
+              setMessage("");
+              setEditorOpen(true);
             }}
           >
             Invitar apoderado
@@ -432,31 +397,35 @@ export default function Usuarios() {
                   · {u.modules.filter((m) => m.enabled).length} módulos
                 </p>
               </div>
-              <button className="secondary" onClick={() => setSelected(u)}>
+              <button className="secondary" onClick={() => { setSelected(u); setMessage(""); setEditorOpen(true); }}>
                 Editar {u.full_name}
               </button>
             </div>
           ))}
         </Panel>
       ) : tab === "invitations" ? (
+        <div className="space-y-4">
+        <button className="action" type="button" onClick={() => { setSelected(undefined); setMessage(""); setEditorOpen(true); }}>Invitar apoderado</button>
         <InvitationsAdmin
           revision={revision}
           changed={() => refresh((v) => v + 1)}
         />
+        </div>
       ) : (
         <UnlockRequests
           revision={revision}
           changed={() => refresh((v) => v + 1)}
         />
       )}
-      {(selected || tab === "invitations") && (
-        <Panel title={selected ? "Editar apoderado" : "Invitar apoderado"}>
+      {editorOpen && (
+        <Modal title={selected ? "Editar apoderado" : "Invitar apoderado"} onClose={() => setEditorOpen(false)}>
           <Editor
             key={selected?.id ?? "new"}
             user={selected}
-            changed={() => refresh((v) => v + 1)}
+            onClose={() => setEditorOpen(false)}
+            changed={(notice) => { setMessage(notice); refresh((v) => v + 1); setEditorOpen(false); }}
           />
-        </Panel>
+        </Modal>
       )}
     </div>
   );

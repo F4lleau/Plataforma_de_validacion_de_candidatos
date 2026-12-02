@@ -25,6 +25,16 @@ a un entorno de prueba; las capturas siguientes contienen personas ficticias.
    o el alcance de todas las autorizadas. Si no hay módulos, pedí asignación al ADMIN.
 2. Entrá a **Mis listas** → Crear lista. Completá nombre/número, elección, cargo y
    localidad cuando corresponda. Abrí una lista existente con **Ver lista**.
+   Si los selectores están vacíos, revisá el aviso del formulario: sin módulos
+   habilitados, el ADMIN debe asignarte elección/cargo/localidad en Apoderados.
+   Los errores de carga se muestran por separado. Crear lista queda deshabilitado
+   hasta completar una selección válida; cambiar elección o cargo limpia las
+   selecciones dependientes para evitar combinaciones anteriores.
+   Podés tener varias elecciones, cargos y localidades asignados: Elección muestra
+   todas las elecciones habilitadas; Cargo muestra los cargos asignados para esa
+   elección, y Distrito las localidades asignadas a ese cargo y elección. Usá
+   **Actualizar opciones habilitadas** si el ADMIN cambió tus módulos con esta
+   pantalla abierta.
 3. Cargá DNI, nombre, apellido, fecha de nacimiento, género y posición. **Guardar borrador**
    conserva los datos mínimos y deja los requisitos pendientes. **Guardar y validar**
    evalúa afiliación y edad/requisitos.

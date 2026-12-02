@@ -49,6 +49,12 @@ class OfficeInput(Input):
 
 class MunicipalityInput(Input):
     name: str = Field(min_length=1, max_length=150)
+    department: str | None = Field(default=None, max_length=150)
+    indec_code: str | None = Field(default=None, max_length=20)
+    population: int | None = Field(default=None, ge=0)
+    electoral_category: str | None = Field(default=None, max_length=30)
+    council_titular_count: int | None = Field(default=None, ge=0)
+    council_substitute_count: int | None = Field(default=None, ge=0)
     active: bool = True
 
 
@@ -103,7 +109,7 @@ class ApoderadoInput(Input):
     full_name: str = Field(min_length=1, max_length=255)
     password: str | None = Field(default=None, min_length=15, max_length=128)
     is_active: bool = True
-    modules: list[ModuleInput] = Field(default_factory=list, max_length=100)
+    modules: list[ModuleInput] = Field(default_factory=list)
 
     @field_validator("username", "email")
     @classmethod

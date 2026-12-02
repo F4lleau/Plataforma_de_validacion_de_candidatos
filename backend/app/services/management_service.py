@@ -130,7 +130,7 @@ class ManagementService:
             self.require(Election, payload.election_id)
         if identity and (
             obj.municipality_based != payload.municipality_based
-            or obj.scope_type != payload.scope_type
+            or obj.scope_type.strip().casefold() != payload.scope_type.strip().casefold()
         ):
             raise HTTPException(
                 409, "El alcance del cargo es estable; creá otro cargo si cambia."
@@ -138,7 +138,7 @@ class ManagementService:
         obj.name = payload.name
         obj.code = obj.code or self.slug(payload.name)
         obj.office_type_id = payload.office_type_id
-        obj.scope_type = payload.scope_type
+        obj.scope_type = payload.scope_type.strip().lower()
         obj.municipality_based = payload.municipality_based
         obj.required_positions = payload.required_positions
         obj.requires_parity = payload.requires_parity
@@ -283,7 +283,7 @@ class ManagementService:
         rule = self.repo.rule(election_id, office_id)
         if not rule or not rule.enabled:
             raise HTTPException(
-                409, "Configure y habilite las reglas del cargo en esta elección."
+                409, "Faltan reglas habilitadas para este cargo y elección. El ADMIN debe completarlas en Configuración > Cargos > Configurar reglas."
             )
         if window:
             today = datetime.now(ZoneInfo("America/Argentina/Cordoba")).date()
@@ -335,19 +335,25 @@ class ManagementService:
                 "El cambio de correo requiere un flujo de verificación aún no habilitado.",
             )
         seen = set()
+        elections = {}
+        offices = {}
+        municipalities = {}
         for module in payload.modules:
             key = (module.election_id, module.office_id, module.municipality_id)
             if key in seen:
                 raise HTTPException(422, "Módulo duplicado.")
             seen.add(key)
-            self.require(Election, module.election_id)
-            office = self.require(Office, module.office_id)
+            if module.election_id not in elections:
+                elections[module.election_id] = self.require(Election, module.election_id)
+            if module.office_id not in offices:
+                offices[module.office_id] = self.require(Office, module.office_id)
+            office = offices[module.office_id]
             if office.municipality_based != (module.municipality_id is not None):
                 raise HTTPException(
                     422, "La localidad no corresponde al alcance del cargo."
                 )
-            if module.municipality_id:
-                self.require(Municipality, module.municipality_id)
+            if module.municipality_id and module.municipality_id not in municipalities:
+                municipalities[module.municipality_id] = self.require(Municipality, module.municipality_id)
         before = (
             {
                 "active": user.is_active,
@@ -367,9 +373,10 @@ class ManagementService:
             for old in self.repo.modules(user.id):
                 self.repo.remove(old)
             self.db.flush()
+            new_modules = []
             for m in payload.modules:
-                office = self.require(Office, m.office_id)
-                self.repo.add(
+                office = offices[m.office_id]
+                new_modules.append(
                     UserModule(
                         user_id=user.id,
                         module_type=UserModuleType.CONSEJOS_LOCALES
@@ -378,6 +385,7 @@ class ManagementService:
                         **m.model_dump(),
                     )
                 )
+            self.repo.add_many(new_modules)
             self.audit.record(
                 actor.id,
                 "apoderado.updated" if identity else "apoderado.created",

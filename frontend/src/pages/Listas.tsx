@@ -15,21 +15,22 @@ import {
   type Municipality,
 } from "../services/management.service";
 import { useAuthStore } from "../stores/auth.store";
+import { listOptions } from "../services/list-options";
 
 export default function Listas() {
   const admin = useAuthStore((s) => s.user?.role === "admin");
-  const modules = useRemote<Module[]>("/auth/modules");
   const [page, setPage] = useState(1);
   const [revision, refresh] = useState(0);
+  const modules = useRemote<Module[]>("/auth/modules", revision);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const lists = useRemote<{ items: ListRow[]; total: number }>(
     `/lists/page?page=${page}&search=${encodeURIComponent(search)}&status=${status}`,
     revision,
   );
-  const elections = useRemote<Election[]>("/elections/");
-  const offices = useRemote<Office[]>("/offices/");
-  const municipalities = useRemote<Municipality[]>("/municipalities/");
+  const elections = useRemote<Election[]>("/elections/", revision);
+  const offices = useRemote<Office[]>("/offices/", revision);
+  const municipalities = useRemote<Municipality[]>("/municipalities/", revision);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const f = useForm({
@@ -44,6 +45,18 @@ export default function Listas() {
   const electionId = useWatch({ control: f.control, name: "election_id" });
   const officeId = useWatch({ control: f.control, name: "office_id" });
   const office = offices.data?.find((o) => o.id === Number(officeId));
+  const catalogsLoading = elections.loading || offices.loading || municipalities.loading || modules.loading;
+  const catalogsError = elections.error || offices.error || municipalities.error || modules.error;
+  const {
+    elections: availableElections,
+    offices: availableOffices,
+    municipalities: availableMunicipalities,
+  } = listOptions(admin, elections.data ?? [], offices.data ?? [],
+    municipalities.data ?? [], modules.data ?? [], Number(electionId), Number(officeId));
+  const municipalityId = useWatch({ control: f.control, name: "municipality_id" });
+  const selectionValid = availableElections.some((e) => e.id === Number(electionId)) &&
+    availableOffices.some((o) => o.id === Number(officeId)) &&
+    (!office?.municipality_based || availableMunicipalities.some((m) => m.id === Number(municipalityId)));
   return (
     <div className="space-y-6">
       <PageHeading
@@ -147,9 +160,17 @@ export default function Listas() {
         </div>
       </Panel>
       <Panel title="Crear lista">
+        <button className="secondary" type="button" disabled={catalogsLoading}
+          onClick={() => { setError(""); refresh((n) => n + 1); }}>
+          Actualizar opciones habilitadas
+        </button>
         <form
           className="space-y-4"
           onSubmit={f.handleSubmit(async (v) => {
+            if (catalogsLoading || catalogsError || !selectionValid) {
+              setError("Seleccioná una elección, un cargo y, si corresponde, una localidad habilitados.");
+              return;
+            }
             try {
               const result = await save<ListRow>("/lists/", {
                 ...v,
@@ -186,9 +207,18 @@ export default function Listas() {
               />
             </Field>
             <Field label="Elección">
-              <select className="field" required {...f.register("election_id")}>
+              <select className="field" required disabled={catalogsLoading || !!catalogsError || !availableElections.length}
+                {...f.register("election_id", {
+                  validate: (value) => Number(value) > 0 || "Seleccioná una elección.",
+                  onChange: () => {
+                    f.setValue("office_id", 0);
+                    f.setValue("municipality_id", 0);
+                    setError("");
+                    setMessage("");
+                  },
+                })}>
                 <option value="0">Seleccionar</option>
-                {elections.data?.map((e) => (
+                {availableElections.map((e) => (
                   <option key={e.id} value={e.id}>
                     {e.name}
                   </option>
@@ -196,19 +226,13 @@ export default function Listas() {
               </select>
             </Field>
             <Field label="Cargo">
-              <select className="field" required {...f.register("office_id")}>
+              <select className="field" required disabled={catalogsLoading || !!catalogsError || !availableOffices.length}
+                {...f.register("office_id", {
+                  validate: (value) => Number(value) > 0 || "Seleccioná un cargo.",
+                  onChange: () => { f.setValue("municipality_id", 0); setError(""); },
+                })}>
                 <option value="0">Seleccionar</option>
-                {offices.data
-                  ?.filter(
-                    (o) =>
-                      admin ||
-                      modules.data?.some(
-                        (m) =>
-                          m.election_id === Number(electionId) &&
-                          m.office_id === o.id,
-                      ),
-                  )
-                  .map((o) => (
+                {availableOffices.map((o) => (
                     <option key={o.id} value={o.id}>
                       {o.name}
                     </option>
@@ -217,20 +241,12 @@ export default function Listas() {
             </Field>
             {office?.municipality_based && (
               <Field label="Distrito electoral">
-                <select className="field" {...f.register("municipality_id")}>
+                <select className="field" required disabled={catalogsLoading || !!catalogsError || !availableMunicipalities.length}
+                  {...f.register("municipality_id", {
+                    validate: (value) => !office?.municipality_based || Number(value) > 0 || "Seleccioná una localidad.",
+                  })}>
                   <option value="0">Seleccionar</option>
-                  {municipalities.data
-                    ?.filter(
-                      (v) =>
-                        admin ||
-                        modules.data?.some(
-                          (m) =>
-                            m.election_id === Number(electionId) &&
-                            m.office_id === Number(officeId) &&
-                            m.municipality_id === v.id,
-                        ),
-                    )
-                    .map((m) => (
+                  {availableMunicipalities.map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.name}
                       </option>
@@ -239,13 +255,25 @@ export default function Listas() {
               </Field>
             )}
           </div>
+          {catalogsLoading && <p role="status">Cargando elecciones y cargos habilitados...</p>}
+          {!catalogsLoading && !catalogsError && !availableElections.length && (
+            <p role="status">{admin
+              ? "No hay elecciones activas. Configurá un proceso electoral antes de crear listas."
+              : "No tenés elecciones y cargos habilitados. Solicitá al ADMIN que te asigne módulos en Apoderados (elección, cargo y localidad cuando corresponda)."}</p>
+          )}
+          {!catalogsLoading && !catalogsError && Number(electionId) > 0 && !availableOffices.length && (
+            <p role="status">No hay cargos habilitados para esta elección. Solicitá al ADMIN que revise la configuración y tus módulos.</p>
+          )}
+          {!catalogsLoading && !catalogsError && office?.municipality_based && !availableMunicipalities.length && (
+            <p role="status">No hay localidades habilitadas para este cargo. Solicitá al ADMIN que revise tus módulos.</p>
+          )}
           <Feedback
             error={
-              error || elections.error || offices.error || municipalities.error
+              error || catalogsError || Object.values(f.formState.errors).map((item) => item.message).filter(Boolean).join(" ")
             }
             message={message}
           />
-          <button className="action" disabled={f.formState.isSubmitting}>
+          <button className="action" disabled={f.formState.isSubmitting || catalogsLoading || !!catalogsError || !selectionValid}>
             Crear lista
           </button>
         </form>

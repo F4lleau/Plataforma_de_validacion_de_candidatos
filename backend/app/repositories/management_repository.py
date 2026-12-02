@@ -40,6 +40,10 @@ class ManagementRepository:
         self.db.flush()
         return obj
 
+    def add_many(self, objects):
+        self.db.add_all(objects)
+        self.db.flush()
+
     def remove(self, obj):
         self.db.delete(obj)
 

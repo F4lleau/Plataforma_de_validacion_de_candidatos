@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import OfficeRulesModal from "./OfficeRulesModal";
 import { useLocation } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -52,6 +53,17 @@ type OfficeForm = {
 
 function tableDate(value?: string | null) {
   return value ? formatDate(value) : "Sin definir";
+}
+
+function categoryLabel(value?: string | null) {
+  if (value === "primera") return "1a categoria";
+  if (value === "segunda") return "2a categoria";
+  if (value === "tercera") return "3a categoria";
+  return "Sin categoria";
+}
+
+function populationLabel(value?: number | null) {
+  return typeof value === "number" ? value.toLocaleString("es-AR") : "Sin dato";
 }
 
 function headerCopy(mode: Mode) {
@@ -183,7 +195,7 @@ function OfficeModal({
       name: office?.name ?? "",
       election_id: office?.election_ids?.[0] ?? elections[0]?.id ?? 0,
       office_type_id: office?.office_type_id ?? officeTypes[0]?.id ?? 0,
-      scope_type: office?.scope_type ?? "provincial",
+      scope_type: office?.scope_type.toLowerCase() ?? "provincial",
       municipality_based: office?.municipality_based ?? false,
       required_positions: office?.required_positions ?? 1,
       requires_parity: office?.requires_parity ?? true,
@@ -200,7 +212,7 @@ function OfficeModal({
           try {
             await save(
               `/offices/${office?.id ?? ""}`,
-              values,
+              { ...values, ...(office ? { scope_type: office.scope_type.toLowerCase(), municipality_based: office.municipality_based } : {}) },
               office ? "PUT" : "POST",
             );
             changed();
@@ -244,9 +256,10 @@ function OfficeModal({
             </select>
           </Field>
           <Field label="Ámbito">
-            <select className="field" {...form.register("scope_type")}>
+            <select className="field" disabled={!!office} {...form.register("scope_type")}>
               <option value="provincial">Provincial</option>
               <option value="municipal">Municipal</option>
+              <option value="nacional">Nacional</option>
             </select>
           </Field>
           <Field label="Cantidad de lugares">
@@ -261,7 +274,7 @@ function OfficeModal({
         </div>
         <div className="grid gap-2 text-sm sm:grid-cols-2">
           <label className="flex items-center gap-2">
-            <input type="checkbox" {...form.register("municipality_based")} />
+            <input type="checkbox" disabled={!!office} {...form.register("municipality_based")} />
             Asociado a localidad
           </label>
           <label className="flex items-center gap-2">
@@ -277,6 +290,7 @@ function OfficeModal({
             Cargo activo
           </label>
         </div>
+        {office && <p className="text-sm text-muted-foreground">El ámbito y la asociación a localidad se conservan al editar. Para otro alcance, creá un cargo nuevo. Las reglas para crear listas se configuran desde “Configurar reglas”.</p>}
         <div className="flex justify-end gap-2">
           <ActionButton type="button" variant="secondary" onClick={onClose}>
             Cancelar
@@ -364,11 +378,13 @@ function OfficeTable({
   offices,
   elections,
   onEdit,
+  onRules,
   changed,
 }: {
   offices: Office[];
   elections: Election[];
   onEdit: (office: Office) => void;
+  onRules: (office: Office) => void;
   changed: () => void;
 }) {
   const [error, setError] = useState("");
@@ -406,6 +422,7 @@ function OfficeTable({
               </td>
               <td>
                 <div className="flex flex-wrap gap-2">
+                  <ActionButton type="button" variant="secondary" onClick={() => onRules(item)}>Configurar reglas</ActionButton>
                   <ActionButton
                     type="button"
                     variant="secondary"
@@ -455,9 +472,9 @@ function MunicipalitiesPanel({
     revision + electionId,
   );
   const selected = new Set(enabled.data?.map((item) => item.id) ?? []);
-  const [draft, setDraft] = useState<number[]>([]);
+  const [draft, setDraft] = useState<number[] | null>(null);
   const [error, setError] = useState("");
-  const activeSelection = draft.length ? new Set(draft) : selected;
+  const activeSelection = draft !== null ? new Set(draft) : selected;
   return (
     <Panel title="Localidades por proceso">
       <Feedback error={error || enabled.error} />
@@ -468,7 +485,7 @@ function MunicipalitiesPanel({
             value={electionId}
             onChange={(event) => {
               setElectionId(Number(event.target.value));
-              setDraft([]);
+              setDraft(null);
             }}
           >
             {elections.map((item) => (
@@ -489,25 +506,52 @@ function MunicipalitiesPanel({
           Limpiar selección
         </ActionButton>
       </div>
-      <div className="grid max-h-80 gap-2 overflow-auto rounded-lg border p-3 sm:grid-cols-2 lg:grid-cols-3">
-        {municipalities.map((item) => (
-          <label
-            key={item.id}
-            className="flex items-center gap-2 rounded-md border bg-white px-3 py-2 text-sm"
-          >
-            <input
-              type="checkbox"
-              checked={activeSelection.has(item.id)}
-              onChange={(event) => {
-                const next = new Set(activeSelection);
-                if (event.target.checked) next.add(item.id);
-                else next.delete(item.id);
-                setDraft([...next]);
-              }}
-            />
-            {item.name}
-          </label>
-        ))}
+      <div className="max-h-[32rem] overflow-auto rounded-lg border">
+        <table className="data-table min-w-[760px]">
+          <caption className="sr-only">Localidades habilitadas para el proceso electoral seleccionado</caption>
+          <thead className="sticky top-0 z-10 bg-white">
+            <tr>
+              <th scope="col">Habilitada</th>
+              <th scope="col">Localidad</th>
+              <th scope="col">Departamento</th>
+              <th scope="col">Categoría</th>
+              <th scope="col">Habitantes</th>
+              <th scope="col">Concejales titulares</th>
+              <th scope="col">Concejales suplentes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {municipalities.map((item) => (
+              <tr key={item.id} className={activeSelection.has(item.id) ? "bg-primary/5" : undefined}>
+                <td>
+                  <input
+                    id={`municipality-${item.id}`}
+                    type="checkbox"
+                    aria-label={`Habilitar ${item.name}`}
+                    checked={activeSelection.has(item.id)}
+                    onChange={(event) => {
+                      const next = new Set(activeSelection);
+                      if (event.target.checked) next.add(item.id);
+                      else next.delete(item.id);
+                      setDraft([...next]);
+                    }}
+                  />
+                </td>
+                <td className="font-medium">
+                  <label htmlFor={`municipality-${item.id}`} className="cursor-pointer">{item.name}</label>
+                </td>
+                <td>{item.department ?? "Sin departamento"}</td>
+                <td>{categoryLabel(item.electoral_category)}</td>
+                <td>{populationLabel(item.population)}</td>
+                <td>{item.council_titular_count ?? 0}</td>
+                <td>{item.council_substitute_count ?? 0}</td>
+              </tr>
+            ))}
+            {municipalities.length === 0 && (
+              <tr><td colSpan={7}>No hay localidades cargadas.</td></tr>
+            )}
+          </tbody>
+        </table>
       </div>
       <ActionButton
         type="button"
@@ -518,7 +562,7 @@ function MunicipalitiesPanel({
               method: "PUT",
               body: JSON.stringify({ municipality_ids: [...activeSelection] }),
             });
-            setDraft([]);
+            setDraft(null);
             changed();
           } catch (error) {
             setError((error as Error).message);
@@ -543,6 +587,7 @@ export default function Configuracion() {
   const [modal, setModal] = useState<"election" | "office" | null>(null);
   const [selectedElection, setSelectedElection] = useState<Election>();
   const [selectedOffice, setSelectedOffice] = useState<Office>();
+  const [rulesOffice, setRulesOffice] = useState<Office>();
   const elections = useRemote<Election[]>("/elections/", revision);
   const offices = useRemote<Office[]>("/offices/", revision);
   const officeTypes = useRemote<OfficeType[]>("/offices/types", revision);
@@ -595,6 +640,7 @@ export default function Configuracion() {
           offices={offices.data ?? []}
           elections={elections.data ?? []}
           changed={changed}
+          onRules={setRulesOffice}
           onEdit={(office) => {
             setSelectedOffice(office);
             setModal("office");
@@ -625,6 +671,7 @@ export default function Configuracion() {
           onClose={() => setModal(null)}
         />
       )}
+      {rulesOffice && <OfficeRulesModal office={rulesOffice} elections={elections.data ?? []} changed={changed} onClose={() => setRulesOffice(undefined)} />}
     </div>
   );
 }

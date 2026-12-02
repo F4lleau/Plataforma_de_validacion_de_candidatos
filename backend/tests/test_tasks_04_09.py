@@ -170,6 +170,32 @@ def test_config_version_and_catalog_scope(client, scenario, db_session):
     assert db_session.scalar(select(func.count()).select_from(AuditLog)) >= 7
 
 
+def test_municipality_metadata_catalog_contract(client, users):
+    admin, _ = users
+    body = {
+        "name": "Localidad metadata",
+        "department": "Departamento prueba",
+        "indec_code": "220000",
+        "population": 9000,
+        "electoral_category": "segunda",
+        "council_titular_count": 7,
+        "council_substitute_count": 7,
+        "active": True,
+    }
+    r = client.post("/api/v1/municipalities/", json=body, headers=headers(admin))
+    assert r.status_code == 201, r.text
+    created = r.json()
+    for key, value in body.items():
+        assert created[key] == value
+    listed = client.get("/api/v1/municipalities/", headers=headers(admin)).json()
+    assert any(
+        item["name"] == "Localidad metadata"
+        and item["electoral_category"] == "segunda"
+        and item["council_titular_count"] == 7
+        for item in listed
+    )
+
+
 @pytest.mark.parametrize(
     "change",
     [

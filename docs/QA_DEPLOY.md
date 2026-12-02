@@ -107,8 +107,28 @@ Usar las cuentas ya creadas en Neon:
 ```text
 ADMIN: verificar el email actual en la tabla users
 APODERADO: verificar el email actual en la tabla users
-Clave para ambos: Admin123!
 ```
+
+Obtener las contraseñas por el canal privado del equipo; no almacenarlas en esta guía.
+
+## Disponibilidad y suspensión
+
+El repositorio no incluye keep-alive ni workflows programados. El healthcheck de
+`render.yaml` verifica el proceso; no es un cron de tráfico externo ni comprueba BD.
+Render está declarado con `plan: free`: suspende el servicio tras 15 minutos sin
+tráfico y la siguiente solicitud lo despierta, con un arranque de aproximadamente
+un minuto. Un despliegue exitoso no garantiza que permanezca despierto.
+Ver [limitaciones oficiales de Render](https://render.com/docs/free).
+
+Netlify publica `frontend/dist` como archivos estáticos en su CDN y no necesita
+un ping para mantener un proceso de aplicación activo. Ver
+[caché de Netlify](https://docs.netlify.com/build/caching/caching-overview/).
+La disponibilidad del frontend no implica que la API de Render esté lista.
+
+Para probar después del deploy, abrir `/api/v1/auth/health` en la URL real de la API
+y esperar la respuesta antes del login. Verificar luego login y `/auth/me` para
+comprobar BD, CORS y cookies. Los monitores configurados fuera del repositorio
+deben verificarse en sus respectivos paneles.
 
 ## Notas
 

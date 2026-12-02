@@ -13,6 +13,17 @@
 6. Desde `frontend/`: `npm ci` y `npm run dev -- --host 127.0.0.1 --port 5173 --strictPort`.
 
 App: http://localhost:5173 · Mailpit: http://localhost:8025 · SMTP: 127.0.0.1:1025.
+
+En Windows, desde la raíz, iniciar la API con
+`powershell -NoProfile -File scripts/start_backend.ps1`. Usa `backend/.venv` y
+carga `backend/.env` con prioridad sobre variables heredadas de la terminal.
+Por ejemplo, un `DEBUG=release` global impide iniciar Pydantic; el script usa el
+booleano definido en `.env`. No modifica el archivo, las credenciales ni la base.
+Mantener esa terminal abierta. En otra terminal, desde `frontend/`, ejecutar
+`npm run dev -- --host 127.0.0.1 --port 5173 --strictPort`.
+Si el login informa un error de conexión, comprobar primero
+`http://localhost:8000/api/v1/auth/health`: debe responder `status: ok`.
+Ese endpoint comprueba la API, no la conexión con PostgreSQL ni las credenciales.
 Los puertos Docker se publican solo en loopback; Mailpit captura, no retransmite.
 Su volumen conserva hasta 500 correos de prueba, que pueden contener enlaces de
 recuperación; eliminar esos mensajes tras la prueba. Nunca importar datos reales

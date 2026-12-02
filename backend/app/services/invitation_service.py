@@ -54,6 +54,7 @@ class InvitationService:
             for key in sorted({m.municipality_id for m in values if m.municipality_id})
         }
         seen = set()
+        rules = {}
         for m in sorted(
             values, key=lambda m: (m.election_id, m.office_id, m.municipality_id or 0)
         ):
@@ -81,7 +82,10 @@ class InvitationService:
                 raise HTTPException(
                     422, "El municipio no corresponde al alcance del cargo."
                 )
-            rule = self.management.rule(m.election_id, m.office_id)
+            rule_key = (m.election_id, m.office_id)
+            if rule_key not in rules:
+                rules[rule_key] = self.management.rule(*rule_key)
+            rule = rules[rule_key]
             if not rule or not rule.enabled:
                 raise HTTPException(409, "Las reglas del módulo no están habilitadas.")
         return [m.model_dump() for m in values]

@@ -51,6 +51,10 @@ Si usás `uv`, podés crear el entorno con `uv venv --python 3.12 .venv` e
 instalar con `uv pip install --python .venv/bin/python -r requirements.txt`.
 
 API: <http://localhost:8000>. Swagger: <http://localhost:8000/docs>.
+En Windows, con `backend/.venv` y `backend/.env` preparados, se puede iniciar
+desde la raíz con `powershell -NoProfile -File scripts/start_backend.ps1`.
+El script da prioridad al `.env` local para evitar conflictos con variables
+heredadas, como un `DEBUG` que no sea booleano.
 El bootstrap crea el administrador si aún no existe; no reemplaza su contraseña.
 La base inicial no incluye padrón, elecciones ni candidatos.
 

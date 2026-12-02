@@ -5,7 +5,7 @@ from app.schemas.management import ModuleInput
 
 class InvitationInput(AuthInput):
     email: EmailStr
-    modules: list[ModuleInput] = Field(default_factory=list, max_length=100)
+    modules: list[ModuleInput] = Field(default_factory=list)
 
     @field_validator("email", mode="before")
     @classmethod
